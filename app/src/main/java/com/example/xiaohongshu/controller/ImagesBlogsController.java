@@ -26,7 +26,7 @@ public class ImagesBlogsController {
         return imagesBlogsDao.queryByBlogsId(blogId);
     }
 
-    public int delete(int imagesBlogId){
+    public int delete(Long imagesBlogId){
         return imagesBlogsDao.delete(imagesBlogId);
     }
 }

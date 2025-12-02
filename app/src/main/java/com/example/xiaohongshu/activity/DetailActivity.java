@@ -208,12 +208,12 @@ public class DetailActivity extends AppCompatActivity {
         }
     }
     // 修正物理返回键的动画文件名
-    @Override
-    public void onBackPressed() {
-        super.onBackPressed();
-        overridePendingTransition(
-                R.anim.detail_list_slide_in_left,
-                R.anim.detail_slide_out_left
-        );
-    }
+//    @Override
+//    public void onBackPressed() {
+//        super.onBackPressed();
+//        overridePendingTransition(
+//                R.anim.detail_list_slide_in_left,
+//                R.anim.detail_slide_out_left
+//        );
+//    }
 }

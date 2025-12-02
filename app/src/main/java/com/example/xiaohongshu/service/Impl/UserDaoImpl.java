@@ -58,7 +58,7 @@ public class UserDaoImpl implements UserDao {
     }
 
     @Override
-    public int delete(int userId) {
+    public int delete(Long userId) {
         String whereClause = MyDatabaseHelper.USER_ID + " = ?";
         String[] whereArgs = {String.valueOf(userId)};
         return db.delete(MyDatabaseHelper.TABLE_USERS, whereClause, whereArgs);

@@ -67,7 +67,7 @@ public class BlogsDaoImpl implements BlogsDao {
     }
 
     @Override
-    public int delete(int blogId) {
+    public int delete(Long blogId) {
         String whereClause = MyDatabaseHelper.BLOGS_ID + " = ?";
         String[] whereArgs = {String.valueOf(blogId)};
 

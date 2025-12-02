@@ -27,7 +27,7 @@ public class BlogsController {
         return blogsDao.update(blog);
     }
 
-    public int deleteBlog(int blogId) {
+    public int deleteBlog(Long blogId) {
         return blogsDao.delete(blogId);
     }
 

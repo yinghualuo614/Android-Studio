@@ -58,7 +58,7 @@ public class ImagesBlogsDaoImpl implements ImagesBlogsDao {
     }
 
     @Override
-    public int delete(int noteId) {
+    public int delete(Long noteId) {
         return 0;
     }
 }

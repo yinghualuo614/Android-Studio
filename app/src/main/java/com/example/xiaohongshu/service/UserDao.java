@@ -8,6 +8,6 @@ public interface UserDao {
     long insert(UserBean user);
     List<UserBean> queryAll();
     int update(UserBean user);
-    int delete(int userId);
+    int delete(Long userId);
     UserBean queryById(Long userId);
 }

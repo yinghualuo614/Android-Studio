@@ -8,5 +8,5 @@ public interface ImagesBlogsDao {
     long insert(ImagesBlogsBean blog);
     List<ImagesBlogsBean> queryByBlogsId(Long blogId);
 
-    int delete(int noteId);
+    int delete(Long noteId);
 }

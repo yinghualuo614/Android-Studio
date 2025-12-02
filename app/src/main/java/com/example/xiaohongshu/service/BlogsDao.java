@@ -9,6 +9,6 @@ public interface BlogsDao {
     Long insert(BlogsBean blog);
     List<BlogsBean> queryAll();
     int update(BlogsBean blog);
-    int delete(int blogId);
+    int delete(Long blogId);
     BlogsBean queryById(int blogId);
 }

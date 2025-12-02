@@ -27,7 +27,7 @@ public class UserController {
         return userDao.update(user);
     }
 
-    public int deleteUser(int userId) {
+    public int deleteUser(Long userId) {
         return userDao.delete(userId);
     }
 
