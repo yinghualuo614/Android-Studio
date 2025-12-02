@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:anim/decelerate_interpolator"> <!-- 减速插值器，更自然 -->
+    <!-- 平移：从底部（100%屏幕高度）滑到0位置 -->
+    <translate
+        android:fromYDelta="100%p"
+        android:toYDelta="0%p"
+        android:duration="300" /> <!-- 动画时长300ms，可调整 -->
+    <!-- 透明度：从0（透明）到1（不透明），避免生硬 -->
+    <alpha
+        android:fromAlpha="0.0"
+        android:toAlpha="1.0"
+        android:duration="300" />
+</set>

@@ -12,6 +12,7 @@ import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.Toast;
@@ -78,6 +79,14 @@ public class PublishActivity extends AppCompatActivity {
 
         // 设置点击事件
         setupListeners();
+
+        // 初始化返回按钮（根据你的布局id修改）
+        ImageView ivBack = findViewById(R.id.iv_publish_back);
+        ivBack.setOnClickListener(v -> {
+            finish(); // 关闭发布页
+            // 关键：调用退出动画（参数1：上一页进入动画，参数2：当前页退出动画）
+            overridePendingTransition(R.anim.publish_slide_right, R.anim.publish_slide_left);
+        });
     }
 
     /**
@@ -250,54 +259,93 @@ public class PublishActivity extends AppCompatActivity {
      * @param isDraft 是否为草稿操作
      */
     private void saveNote(boolean isDraft) {
+        // 1. 校验用户信息
         if (mCurrentUser == null) {
             Toast.makeText(this, "用户信息不存在，无法发布", Toast.LENGTH_SHORT).show();
             return;
         }
 
+        // 2. 校验标题和内容（草稿也需填写标题/内容，若需允许空内容可删除此判断）
         String title = etTitle.getText().toString().trim();
         String detail = etContent.getText().toString().trim();
-
         if (title.isEmpty() || detail.isEmpty()) {
             Toast.makeText(this, "标题和内容不能为空", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        // 1. 确定笔记状态
-        int status = isDraft ? 0 : 1; // 0: 草稿, 1: 公开
-        if (!isDraft && rgPublishScope.getVisibility() == View.VISIBLE) {
-            int checkedId = rgPublishScope.getCheckedRadioButtonId();
-            if (checkedId == R.id.rb_private) {
-                status = 2; // 2: 私密
+        // 3. 确定笔记状态（核心：用状态区分草稿/公开/私密，而非是否保存）
+        int status;
+        if (isDraft) {
+            status = 0; // 0: 草稿（仅自己可见，待后续编辑）
+        } else {
+            // 非草稿时，根据 RadioGroup 选择确定公开/私密
+            if (rgPublishScope.getVisibility() == View.VISIBLE) {
+                int checkedId = rgPublishScope.getCheckedRadioButtonId();
+                status = (checkedId == R.id.rb_private) ? 2 : 1; // 2: 私密, 1: 公开
+            } else {
+                status = 1; // 默认公开（若未显示 RadioGroup，兜底为公开）
             }
         }
 
-        // 2. 创建 Blog 对象
-        BlogsBean newBlog = new BlogsBean(mCurrentUser.getId(), title, detail, status, System.currentTimeMillis());
+        // 4. 创建 Blog 对象（统一保存，状态已包含在对象中）
+        BlogsBean newBlog = new BlogsBean(
+                mCurrentUser.getId(),  // 关联当前用户
+                title,                // 标题
+                detail,               // 内容
+                status,               // 状态（0/1/2）
+                System.currentTimeMillis() // 创建时间
+        );
 
-        // 3. 将 Blog 插入数据库，并获取自动生成的 blogId
+        // 5. 插入数据库（核心：无论草稿/发布，都执行插入操作）
         Long newBlogId = mBlogController.addBlog(newBlog);
-
-        if (newBlogId != null && newBlogId > 0) {
-            Log.d(TAG, "博客插入成功，ID: " + newBlogId);
-
-            // 4. 如果有选择的图片路径，将图片信息插入数据库
-            if (!mSelectedImagePaths.isEmpty()) {
-                for (String imagePath : mSelectedImagePaths) {
-                    ImagesBlogsBean imageBlog = new ImagesBlogsBean(newBlogId, imagePath, System.currentTimeMillis());
-                    mImagesBlogController.addImagesBlog(imageBlog);
-                }
-                mSelectedImagePaths.clear(); // 清空列表
-                imagePreviewAdapter.notifyDataSetChanged(); // 刷新预览
-                rvImagePreview.setVisibility(View.GONE); // 隐藏预览
-            }
-
-            // 5. 保存成功，提示并返回
-            String message = isDraft ? "草稿保存成功" : "笔记发布成功";
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-            finish(); // 关闭当前编辑页面
-        } else {
+        if (newBlogId == null || newBlogId <= 0) {
             Toast.makeText(this, "保存失败，请稍后重试", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Log.d(TAG, "博客保存成功，ID: " + newBlogId + "，状态: " + getStatusName(status));
+
+        // 6. 处理图片（若有选中图片，关联博客ID保存）
+        if (!mSelectedImagePaths.isEmpty()) {
+            for (String imagePath : mSelectedImagePaths) {
+                ImagesBlogsBean imageBlog = new ImagesBlogsBean(
+                        newBlogId,                // 关联当前博客
+                        imagePath,                // 图片路径
+                        System.currentTimeMillis() // 图片添加时间
+                );
+                mImagesBlogController.addImagesBlog(imageBlog);
+            }
+            // 清空选择的图片（避免重复保存）
+            mSelectedImagePaths.clear();
+            imagePreviewAdapter.notifyDataSetChanged();
+            rvImagePreview.setVisibility(View.GONE);
+        }
+
+        // 7. 保存成功后的反馈
+        String message = isDraft ? "草稿保存成功" : "笔记发布成功";
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+
+        // 8. 关键：设置返回结果（无论草稿/发布，都通知主页面刷新；或根据需求区分）
+        // 若主页面需区分“发布”和“保存草稿”的刷新逻辑，可设置不同结果码
+        setResult(isDraft ? RESULT_FIRST_USER : RESULT_OK);
+
+        // 9. 关闭页面（返回主页面）
+        finish();
+
+    }
+
+    /**
+     * 辅助方法：根据状态值获取状态名称（用于日志调试）
+     */
+    private String getStatusName(int status) {
+        if (status == 0) {
+            return "草稿";
+        } else if (status == 1) {
+            return "公开";
+        } else if (status == 2) {
+            return "私密";
+        } else {
+            return "未知";
         }
     }
 }

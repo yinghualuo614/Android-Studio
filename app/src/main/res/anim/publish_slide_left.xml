@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:anim/accelerate_interpolator"> <!-- 加速插值器，退出更干脆 -->
+    <!-- 平移：从0位置滑到左侧（-100%屏幕宽度） -->
+    <translate
+        android:fromXDelta="0%p"
+        android:toXDelta="-100%p"
+        android:duration="300" />
+    <!-- 透明度：从1到0，配合平移更流畅 -->
+    <alpha
+        android:fromAlpha="1.0"
+        android:toAlpha="0.0"
+        android:duration="300" />
+</set>

@@ -30,6 +30,11 @@
             android:exported="true"
             android:theme="@style/Theme.AppCompat.Light">
         </activity>
+        <activity
+            android:name=".activity.DetailActivity"
+            android:exported="true"
+            android:theme="@style/Theme.AppCompat.Light">
+        </activity>
     </application>
 
 

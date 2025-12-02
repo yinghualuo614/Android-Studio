@@ -1,6 +1,9 @@
 package com.example.xiaohongshu.recyclerview.bean;
 
-public class BlogsBean {
+import android.os.Parcel;
+import android.os.Parcelable;
+
+public class BlogsBean implements Parcelable {
     private Long id;
     private Long userId;
     private String title;
@@ -30,8 +33,67 @@ public class BlogsBean {
         this.created_at = created_at;
     }
 
+    // Parcel构造方法（用于解析数据）
+    protected BlogsBean(Parcel in) {
+        if (in.readByte() == 0) {
+            id = null;
+        } else {
+            id = in.readLong();
+        }
+        if (in.readByte() == 0) {
+            userId = null;
+        } else {
+            userId = in.readLong();
+        }
+        title = in.readString();
+        detail = in.readString();
+        status = in.readInt();
+        created_at = in.readLong();
+    }
+
+    // 必须实现的方法
+    public static final Creator<BlogsBean> CREATOR = new Creator<BlogsBean>() {
+        @Override
+        public BlogsBean createFromParcel(Parcel in) {
+            return new BlogsBean(in);
+        }
+
+        @Override
+        public BlogsBean[] newArray(int size) {
+            return new BlogsBean[size];
+        }
+    };
+
+
     public Long getId() {
         return id;
+    }
+
+    // Parcelable接口方法（直接返回0即可）
+    @Override
+    public int describeContents() {
+        return 0;
+    }
+
+    // 写入数据到Parcel（顺序要和解析顺序一致）
+    @Override
+    public void writeToParcel(Parcel dest, int flags) {
+        if (id == null) {
+            dest.writeByte((byte) 0);
+        } else {
+            dest.writeByte((byte) 1);
+            dest.writeLong(id);
+        }
+        if (userId == null) {
+            dest.writeByte((byte) 0);
+        } else {
+            dest.writeByte((byte) 1);
+            dest.writeLong(userId);
+        }
+        dest.writeString(title);
+        dest.writeString(detail);
+        dest.writeInt(status);
+        dest.writeLong(created_at);
     }
 
     public void setId(Long id) {
@@ -83,4 +145,5 @@ public class BlogsBean {
     public void setStatus(int status) {
         this.status = status;
     }
+
 }

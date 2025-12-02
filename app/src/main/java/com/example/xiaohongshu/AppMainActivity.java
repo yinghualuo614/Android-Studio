@@ -1,15 +1,18 @@
 package com.example.xiaohongshu;
 
-
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.widget.RadioGroup;
+import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.StaggeredGridLayoutManager;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.example.xiaohongshu.activity.PublishActivity;
 import com.example.xiaohongshu.controller.BlogsController;
@@ -24,35 +27,37 @@ import com.example.xiaohongshu.controller.UserController;
 import java.util.ArrayList;
 import java.util.List;
 
-
-/**
- * create by WUzejian on 2025/11/16
- */
 public class AppMainActivity extends AppCompatActivity {
+    private static final String TAG = "AppMainActivity";
+
     private RecyclerView mRecyclerView;
-    private List<UserBean> mUserList;
-    private UserController mUserController;
+    private StaggeredAdapter mStaggeredAdapter;
+    private SwipeRefreshLayout mSwipeRefreshLayout; // 添加 SwipeRefreshLayout 引用
+    private RadioGroup bottomRadioGroup;
 
     private List<BlogsBean> mBlogList;
     private BlogsController mBlogController;
 
-    private List<ImagesBlogsBean> mImagesBlogList;
-    private ImagesBlogsController mImagesBlogController;
-
-    private RadioGroup bottomRadioGroup;
+    // 1. 添加 ActivityResultLauncher 成员变量，用于接收发布结果
+    private ActivityResultLauncher<Intent> publishActivityLauncher;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        mUserList = new ArrayList<>();
-        mRecyclerView = findViewById(R.id.recyclerview);
-        mBlogController = new BlogsController(AppMainActivity.this.getApplicationContext());
-        mBlogList = mBlogController.getAllBlogs();
-        MyDatabaseHelper dbHelper = new MyDatabaseHelper(this);
 
-        // --- 在合适的地方手动调用 ---
-        // 为了防止每次启动应用都重复添加数据，你可以先查询一下，如果没有数据再添加
+        // 初始化控制器和数据列表
+        mBlogController = new BlogsController(AppMainActivity.this.getApplicationContext());
+        mBlogList = new ArrayList<>(); // 先初始化一个空列表
+
+        // 初始化视图
+        initViews();
+
+        // 2. 注册 ActivityResultLauncher
+        registerPublishResultLauncher();
+
+        // 初始化数据库 (你的代码保持不变)
+        MyDatabaseHelper dbHelper = new MyDatabaseHelper(this);
         if (dbHelper.isUsersTableEmpty()) {
             dbHelper.generateRandomUsers(this, 20);
             Log.d("Database", "Initial data inserted.");
@@ -60,64 +65,133 @@ public class AppMainActivity extends AppCompatActivity {
             Log.d("Database", "Data already exists.");
         }
 
+        // 首次加载数据
+        loadBlogData();
 
+        // 设置底部导航栏监听器
+        setupBottomNavigationListener();
+    }
 
-        StaggeredAdapter staggeredAdapter = new StaggeredAdapter(AppMainActivity.this.getApplicationContext(), mBlogList);
-        //2列垂直瀑布流
+    /**
+     * 初始化所有视图
+     */
+    private void initViews() {
+        mRecyclerView = findViewById(R.id.recyclerview);
+        mSwipeRefreshLayout = findViewById(R.id.swipe_refresh_layout); // 找到 SwipeRefreshLayout
+        bottomRadioGroup = findViewById(R.id.bottom_radio_group);
+
+        // 配置 RecyclerView
+        mStaggeredAdapter = new StaggeredAdapter(AppMainActivity.this.getApplicationContext(), mBlogList);
         StaggeredGridLayoutManager staggeredLayoutManager =
                 new StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL);
         mRecyclerView.setLayoutManager(staggeredLayoutManager);
-        //创建Adapter并设置给RecyclerView
-        mRecyclerView.setAdapter(staggeredAdapter);
+        mRecyclerView.setAdapter(mStaggeredAdapter);
 
-        // 1. 找到底部的 RadioGroup
-        bottomRadioGroup = findViewById(R.id.bottom_radio_group);
-        // 2. 为底部 RadioGroup 设置选择变化监听器
-        bottomRadioGroup.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(RadioGroup group, int checkedId) {
-                // 根据选中的 RadioButton 的 ID 来执行不同的操作
-                if (checkedId == -1) {
-                    // 如果没有选中任何选项，则返回
-                    return;
-                } else if (checkedId == R.id.rb_nav_home) {
-                    // 处理“首页”被选中的逻辑
-                    // 例如：更新 RecyclerView 的数据，显示首页内容
-                    showToast("切换到首页");
+        // 3. 配置 SwipeRefreshLayout
+        setupSwipeRefresh();
+    }
 
-                }
-                else if (checkedId == R.id.rb_nav_discover) {
-                    // 处理“发现”被选中的逻辑
-                    // 例如：更新 RecyclerView 的数据，显示“发现”内容
-                    showToast("切换到发现");
-                }
-                else if (checkedId == R.id.rb_nav_add) {
-                    UserBean currentUser = new UserBean(1L, "张三", 25, "res/drawable/avator_1.jpeg");
-                    // 处理“发布”被选中的逻辑
-                    Intent intent = new Intent(AppMainActivity.this, PublishActivity.class);
-                    intent.putExtra("EXTRA_USER_BEAN", currentUser);
-                    // 2. 执行跳转
-                    startActivity(intent);
-                    // 3. (可选) 清除选中状态，这样跳转回来后底部导航栏不会停留在“发布”按钮上
-                    bottomRadioGroup.clearCheck();
+    /**
+     * 配置下拉刷新
+     */
+    private void setupSwipeRefresh() {
+        // 设置刷新时的颜色
+        mSwipeRefreshLayout.setColorSchemeResources(
+                android.R.color.holo_blue_light,
+                android.R.color.holo_green_light,
+                android.R.color.holo_orange_light,
+                android.R.color.holo_red_light
+        );
 
+        // 4. 设置下拉刷新监听器
+        mSwipeRefreshLayout.setOnRefreshListener(this::loadBlogData);
+    }
+
+    /**
+     * 注册用于接收 PublishActivity 结果的 Launcher
+     */
+    private void registerPublishResultLauncher() {
+        publishActivityLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    // 当 PublishActivity 以 RESULT_OK 结束时，触发数据刷新
+                    if (result.getResultCode() == RESULT_OK) {
+                        Log.d(TAG, "Received publish success signal. Refreshing data...");
+                        Toast.makeText(this, "发布成功，正在刷新...", Toast.LENGTH_SHORT).show();
+                        // 延迟一小段时间再刷新，让用户能看到提示
+                        mSwipeRefreshLayout.postDelayed(this::loadBlogData, 500);
+                    }
                 }
+        );
+    }
+
+    /**
+     * 从数据库加载博客数据
+     */
+    private void loadBlogData() {
+        // 显示刷新动画
+        if (!mSwipeRefreshLayout.isRefreshing()) {
+            mSwipeRefreshLayout.setRefreshing(true);
+        }
+
+        // 模拟网络或数据库加载延迟（可选，为了更好的用户体验）
+        mSwipeRefreshLayout.postDelayed(() -> {
+            // 从数据库获取最新的博客列表
+            List<BlogsBean> newBlogList = mBlogController.getAllBlogs();
+
+            // 更新数据列表
+            mBlogList.clear();
+            if (newBlogList != null) {
+                mBlogList.addAll(newBlogList);
+            }
+
+            // 通知适配器数据已更改
+            mStaggeredAdapter.notifyDataSetChanged();
+
+            // 停止刷新动画
+            if (mSwipeRefreshLayout.isRefreshing()) {
+                mSwipeRefreshLayout.setRefreshing(false);
+            }
+        }, 800); // 800毫秒的延迟
+    }
+
+    /**
+     * 设置底部导航栏的监听器
+     */
+    private void setupBottomNavigationListener() {
+        bottomRadioGroup.setOnCheckedChangeListener((group, checkedId) -> {
+            if (checkedId == -1) {
+                return;
+            }
+            if (checkedId == R.id.rb_nav_home) {
+                showToast("切换到首页");
+                // 可以在这里重新加载首页数据
+            }
+            else if (checkedId == R.id.rb_nav_discover) {
+                showToast("切换到发现");
+            }
+
+
+            else if (checkedId == R.id.rb_nav_add) {
+                // 5. 修改：使用 publishActivityLauncher 启动 PublishActivity
+                UserBean currentUser = new UserBean(1L, "张三", 25, "res/drawable/avator_1.jpeg");
+                Intent intent = new Intent(AppMainActivity.this, PublishActivity.class);
+                intent.putExtra("EXTRA_USER_BEAN", currentUser);
+                publishActivityLauncher.launch(intent); // 使用 launcher 启动
+                bottomRadioGroup.clearCheck(); // 清除选中状态
+                // 关键：调用进入动画（参数1：当前页进入动画，参数2：上一页退出动画）
+                overridePendingTransition(R.anim.publish_slide_up, R.anim.publish_slide_stay);
+            }
                 else if (checkedId == R.id.rb_nav_message) {
-                    // 处理“消息”被选中的逻辑
-                    // 例如：更新 RecyclerView 的数据，显示“消息”内容
-                    showToast("切换到消息");
-                }
+                showToast("切换到消息");
+            }
                 else if (checkedId == R.id.rb_nav_me) {
-                    // 处理“我”被选中的逻辑
-                    // 例如：更新 RecyclerView 的数据，显示“我”内容
-                    showToast("切换到个人中心");
-                }
+                showToast("切换到个人中心");
             }
         });
-
     }
+
     private void showToast(String message) {
-        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 }
-

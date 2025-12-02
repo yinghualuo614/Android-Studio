@@ -20,11 +20,11 @@ import java.io.File;
  * create by WUzejian on 2025/11/17
  */
 public class UserViewHolder extends RecyclerView.ViewHolder {
-    ImageView ivAvatar;
-    TextView tvName;
-    TextView tvTitle;
-    ImageView ivImage;
-    TextView tvLike;
+    public ImageView ivAvatar;
+    public TextView tvName;
+    public TextView tvTitle;
+    public ImageView ivImage;
+    public TextView tvLike;
 
     public UserViewHolder(@NonNull View itemView) {
         super(itemView);
